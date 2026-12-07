@@ -1,0 +1,40 @@
+name: Build Heroxgram Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract Flutter project
+        shell: pwsh
+        run: |
+          Expand-Archive Heroxgram-Windows-Build-Ready.zip extracted
+          $p = Get-ChildItem extracted -Filter pubspec.yaml -Recurse | Select-Object -First 1
+          if (!$p) { throw "pubspec.yaml bulunamadi" }
+          Copy-Item "$($p.Directory.FullName)\*" . -Recurse -Force
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Enable Windows
+        run: flutter config --enable-windows-desktop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build EXE
+        run: flutter build windows --release
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Heroxgram-Windows-EXE
+          path: build/windows/x64/runner/Release/
