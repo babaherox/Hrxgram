@@ -6,19 +6,29 @@ build_script:
   - ps: |
       $ErrorActionPreference = "Stop"
 
-      Write-Host "Flutter indiriliyor..."
+      Write-Host "Flutter hazirlaniyor..."
+
+      if (Test-Path "C:\flutter") {
+          Remove-Item "C:\flutter" -Recurse -Force
+      }
+
+      $flutterZip = "$env:TEMP\flutter.zip"
 
       Invoke-WebRequest `
         -Uri "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.38.5-stable.zip" `
-        -OutFile "$env:TEMP\flutter.zip"
+        -OutFile $flutterZip
 
-      Expand-Archive "$env:TEMP\flutter.zip" "C:\"
+      Expand-Archive $flutterZip "C:\" -Force
 
       $env:Path = "C:\flutter\bin;" + $env:Path
 
       flutter --version
 
-      Write-Host "Proje ZIP dosyasi cikariliyor..."
+      Write-Host "ZIP cikartiliyor..."
+
+      if (Test-Path ".\extracted") {
+          Remove-Item ".\extracted" -Recurse -Force
+      }
 
       Expand-Archive ".\Heroxgram-Windows-Build-Ready.zip" ".\extracted" -Force
 
@@ -26,22 +36,28 @@ build_script:
         Select-Object -First 1
 
       if (!$project) {
-        throw "pubspec.yaml bulunamadi!"
+          throw "pubspec.yaml bulunamadi!"
       }
 
       Set-Location $project.Directory.FullName
 
+      Write-Host "Windows destegi hazirlaniyor..."
+
       flutter config --enable-windows-desktop
-
       flutter create --platforms=windows .
-
       flutter pub get
+
+      Write-Host "Heroxgram derleniyor..."
 
       flutter build windows --release
 
-      New-Item -ItemType Directory -Force "$env:APPVEYOR_BUILD_FOLDER\output"
+      $output = "$env:APPVEYOR_BUILD_FOLDER\output"
 
-      Copy-Item "build\windows\x64\runner\Release\*" "$env:APPVEYOR_BUILD_FOLDER\output" -Recurse
+      New-Item -ItemType Directory -Force $output
+
+      Copy-Item "build\windows\x64\runner\Release\*" $output -Recurse -Force
+
+      Write-Host "Derleme tamamlandi!"
 
 artifacts:
   - path: output\**
